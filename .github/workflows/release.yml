@@ -1,0 +1,26 @@
+name: Publish signed Android build
+on:
+  push:
+    branches: [main]
+    paths: [fluxworks.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          build=$(jq -er '.build' fluxworks.json)
+          version=$(jq -er '.version' fluxworks.json)
+          [[ "$build" =~ ^[0-9]+$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(sha256sum Fluxworks.flux | cut -d' ' -f1)" = "$(jq -er .sha256 fluxworks.json)"
+          gh release create "build-$build" --target "$GITHUB_SHA" --latest --title "Fluxworks $version" --notes "In Settings, choose Check for updates. For a one-time manual update, import Fluxworks.flux." Fluxworks.flux Fluxworks.apk fluxworks.json
